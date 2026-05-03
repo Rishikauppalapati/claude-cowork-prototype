@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Cowork — Skill Detection Prototype</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#111;--sidebar:#181818;--surface:#1e1e1e;--surface2:#252525;
+  --border:#2e2e2e;--border2:#383838;
+  --orange:#d4651a;--orange-dim:rgba(212,101,26,0.13);--orange-border:rgba(212,101,26,0.27);
+  --green:#4caf80;--green-dim:#1a2e1a;--green-border:#2d5a2d;
+  --amber:#e8a020;--red:#e24b4a;
+  --text:#e0e0e0;--text2:#aaa;--text3:#666;
+  --font:'Sora',sans-serif;--mono:'DM Mono',monospace;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;overflow:hidden}
+.app{display:flex;height:100vh;width:100vw}
+.sidebar{width:200px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:16px 12px;gap:8px;flex-shrink:0}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.topbar{background:var(--sidebar);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.chat-area{flex:1;display:flex;overflow:hidden}
+.chat-feed{flex:1;padding:16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.skills-panel{width:180px;background:var(--sidebar);border-left:1px solid var(--border);padding:14px 12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex-shrink:0}
+.bottom-area{border-top:1px solid var(--border);background:var(--sidebar);padding:10px 16px;flex-shrink:0}
+.logo-row{display:flex;align-items:center;gap:8px;padding:4px 2px;margin-bottom:8px}
+.logo-c{width:26px;height:26px;background:var(--orange);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;flex-shrink:0}
+.logo-t{font-size:13px;font-weight:600;color:var(--text)}
+.new-btn{background:var(--orange-dim);border:1px solid var(--orange-border);border-radius:6px;padding:8px 10px;font-size:11px;color:var(--orange);font-weight:500;cursor:pointer;text-align:center;font-family:var(--font);width:100%}
+.hist-item{padding:6px 8px;border-radius:5px;font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.hist-item.on{background:var(--surface2);color:var(--text2)}
+.sb-bot{margin-top:auto;border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.plan-bdg{border-radius:5px;padding:6px 10px;font-size:11px;font-weight:500;text-align:center}
+.plan-free{background:#1e1e1e;border:1px solid #444;color:var(--text3)}
+.plan-pro{background:var(--green-dim);border:1px solid var(--green-border);color:var(--green)}
+.tog-row{display:flex;align-items:center;justify-content:space-between;padding:2px}
+.tog-lbl{font-size:9px;color:var(--text3)}
+.tog{width:32px;height:16px;background:#333;border-radius:8px;position:relative;cursor:pointer;transition:background .2s}
+.tog.on{background:#1a3a28}
+.tog-k{width:12px;height:12px;background:#666;border-radius:50%;position:absolute;top:2px;left:2px;transition:all .2s}
+.tog.on .tog-k{background:var(--green);left:18px}
+.model-s{background:var(--surface2);border:1px solid var(--border2);border-radius:5px;padding:5px 10px;font-size:11px;color:var(--text2);cursor:pointer;font-family:var(--font)}
+.tb-r{display:flex;align-items:center;gap:8px}
+.pro-bdg{background:var(--green-dim);border:1px solid var(--green-border);border-radius:4px;padding:3px 8px;font-size:10px;color:var(--green);font-weight:500}
+.free-bdg{background:var(--surface2);border:1px solid #444;border-radius:4px;padding:3px 8px;font-size:10px;color:var(--text3);font-weight:500}
+.msg-u{align-self:flex-end;background:var(--orange-dim);border:1px solid var(--orange-border);border-radius:8px;padding:9px 13px;font-size:12px;color:#e0b890;max-width:70%;line-height:1.5}
+.msg-c{align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 13px;font-size:12px;color:var(--text2);max-width:85%;line-height:1.6}
+.sk-tag{display:inline-flex;align-items:center;gap:4px;background:var(--green-dim);border:1px solid var(--green-border);border-radius:4px;padding:3px 7px;font-size:10px;color:var(--green);font-family:var(--mono);margin-bottom:6px;width:fit-content}
+.sk-dot{width:5px;height:5px;border-radius:50%;background:var(--green);flex-shrink:0}
+.msg-note{font-size:10px;color:var(--text3);font-style:italic;text-align:center}
+.card-pat{border-left:3px solid var(--orange);border-radius:0 8px 8px 0;background:#1c1710;border-top:1px solid var(--orange-border);border-right:1px solid var(--orange-border);border-bottom:1px solid var(--orange-border);padding:12px 14px;margin-top:4px}
+.pat-bdg{background:var(--orange-dim);border:1px solid var(--orange-border);border-radius:12px;padding:2px 8px;font-size:10px;color:var(--orange);display:inline-block;margin-bottom:6px;font-family:var(--mono)}
+.pat-t{font-size:12px;font-weight:600;color:var(--orange);margin-bottom:4px}
+.pat-b{font-size:11px;color:#a08060;line-height:1.5;margin-bottom:8px}
+.prev-box{background:#221a10;border:1px solid var(--orange-border);border-radius:5px;padding:8px 10px;margin-bottom:8px}
+.prev-t{font-size:10px;font-weight:600;color:var(--orange);margin-bottom:4px;font-family:var(--mono)}
+.prev-b{font-size:10px;color:#886040;line-height:1.6}
+.c-btns{display:flex;gap:8px}
+.btn-a{background:var(--orange);color:#fff;border:none;border-radius:5px;padding:6px 14px;font-size:11px;font-weight:600;cursor:pointer;font-family:var(--font)}
+.btn-a:hover{background:#bf5a16}
+.btn-s{background:transparent;color:var(--text3);border:1px solid var(--border2);border-radius:5px;padding:6px 14px;font-size:11px;cursor:pointer;font-family:var(--font)}
+.btn-s:hover{background:var(--surface2)}
+.card-uns{border:1px solid var(--orange-border);border-radius:8px;background:#1c1710;padding:12px 14px;margin-top:4px}
+.uns-t{font-size:12px;font-weight:600;color:var(--orange);margin-bottom:4px}
+.uns-b{font-size:11px;color:#a08060;line-height:1.5;margin-bottom:8px}
+.card-conf{border-left:3px solid var(--green);border-radius:0 8px 8px 0;background:var(--green-dim);border-top:1px solid var(--green-border);border-right:1px solid var(--green-border);border-bottom:1px solid var(--green-border);padding:12px 14px;margin-top:4px}
+.conf-t{font-size:12px;font-weight:600;color:var(--green);margin-bottom:4px}
+.conf-b{font-size:11px;color:#5a8a5a;line-height:1.5;margin-bottom:6px}
+.sk-tags{display:flex;gap:5px;flex-wrap:wrap}
+.sk-pill{background:#142414;border:1px solid var(--green-border);border-radius:4px;padding:2px 7px;font-size:10px;color:var(--green)}
+.card-skip{border:1px solid var(--border2);border-radius:8px;background:var(--surface);padding:10px 14px;margin-top:4px;font-size:11px;color:var(--text3);font-style:italic}
+.card-up{border:1px dashed var(--orange-border);border-radius:8px;background:#1c1510;padding:14px;margin-top:4px}
+.up-t{font-size:12px;font-weight:600;color:var(--orange);margin-bottom:6px}
+.up-b{font-size:11px;color:#886040;line-height:1.6;margin-bottom:10px}
+.btn-up{background:var(--orange);color:#fff;border:none;border-radius:5px;padding:8px 16px;font-size:12px;font-weight:600;cursor:pointer;font-family:var(--font);display:block;width:100%;text-align:center;margin-bottom:8px}
+.btn-up:hover{background:#bf5a16}
+.up-alt{border:1px solid var(--border);border-radius:5px;padding:8px 10px;background:var(--surface)}
+.up-alt-t{font-size:10px;font-weight:600;color:var(--text3);margin-bottom:3px}
+.up-alt-b{font-size:10px;color:var(--text3);line-height:1.5}
+.tok-sec{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tok-lbl{font-size:10px;color:var(--text3)}
+.tok-track{flex:1;height:4px;background:#2a2a2a;border-radius:2px;overflow:hidden}
+.tok-fill{height:100%;border-radius:2px;transition:width .4s,background .4s}
+.tok-n{font-size:11px;font-weight:500;font-family:var(--mono)}
+.tok-sv{font-size:10px;color:var(--green);font-style:italic}
+.warn-bar{background:#1e1008;border:1px solid var(--orange-border);border-radius:5px;padding:5px 10px;font-size:10px;color:#886040;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.inp-row{display:flex;gap:8px;align-items:center}
+.chat-inp{flex:1;background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--text);font-family:var(--font);outline:none;resize:none}
+.chat-inp:focus{border-color:var(--orange-border)}
+.chat-inp:disabled{color:var(--text3);cursor:not-allowed}
+.send-b{width:36px;height:36px;background:var(--orange);border:none;border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;font-size:18px;color:#fff;line-height:1}
+.send-b:hover{background:#bf5a16}
+.send-b:disabled{background:#333;cursor:not-allowed}
+.hint-bar{font-size:10px;color:var(--text3);margin-top:6px;padding:5px 10px;background:var(--surface);border:1px solid var(--border);border-radius:5px;display:flex;justify-content:space-between;align-items:center}
+.sp-t{font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px}
+.sp-empty{border:1px dashed var(--border2);border-radius:5px;padding:8px;font-size:10px;color:var(--text3);text-align:center}
+.sp-sk{background:var(--green-dim);border:1px solid var(--green-border);border-radius:5px;padding:7px 9px;margin-bottom:6px}
+.sp-sk-n{font-size:11px;font-weight:500;color:var(--green);margin-bottom:2px}
+.sp-sk-u{font-size:10px;color:#3a6a3a}
+.sp-locked{border:1px solid var(--border);border-radius:5px;padding:8px;font-size:10px;color:var(--text3);text-align:center;background:var(--surface)}
+.sp-tot{border-top:1px solid var(--border);margin-top:auto;padding-top:8px;font-size:10px;color:var(--green);font-family:var(--mono)}
+.home-sc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:20px}
+.h-logo{width:48px;height:48px;background:var(--orange);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600;color:#fff}
+.st-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:500px}
+.st-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--text2);cursor:pointer;line-height:1.4;transition:border-color .15s,background .15s}
+.st-card:hover{border-color:var(--orange-border);background:#1e1a16;color:var(--text)}
+.up-sc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:16px}
+.up-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;max-width:420px;width:100%}
+.up-box-t{font-size:16px;font-weight:600;color:var(--text);margin-bottom:8px}
+.up-box-s{font-size:12px;color:var(--text3);line-height:1.6;margin-bottom:16px}
+.up-feats{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+.up-feat{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)}
+.feat-dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex-shrink:0}
+.btn-up-big{background:var(--orange);color:#fff;border:none;border-radius:8px;padding:12px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font);width:100%;margin-bottom:10px}
+.btn-up-big:hover{background:#bf5a16}
+.btn-cont{background:transparent;color:var(--text3);border:1px solid var(--border);border-radius:8px;padding:10px 20px;font-size:12px;cursor:pointer;font-family:var(--font);width:100%}
+.btn-cont:hover{background:var(--surface2)}
+.ftb-row{display:flex;align-items:center;gap:8px;background:var(--surface2);border-radius:8px;padding:10px 14px;margin-bottom:16px}
+.ftb-lbl{font-size:11px;color:var(--text3)}
+.ftb-track{flex:1;height:6px;background:#2a2a2a;border-radius:3px;overflow:hidden}
+.ftb-fill{height:100%;background:var(--red);border-radius:3px;width:6%}
+.ftb-n{font-size:11px;color:var(--red);font-family:var(--mono);font-weight:500}
+.typing{display:flex;gap:4px;align-items:center;padding:6px 0}
+.td{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:blink 1.2s infinite}
+.td:nth-child(2){animation-delay:.2s}
+.td:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.chat-feed::-webkit-scrollbar{width:4px}
+.chat-feed::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <div class="logo-row"><div class="logo-c">C</div><span class="logo-t">Claude</span></div>
+    <button class="new-btn" id="btn-new">+ New Chat</button>
+    <div class="hist-item on">Current session</div>
+    <div class="hist-item">Research summary</div>
+    <div class="hist-item">Assignment help</div>
+    <div class="sb-bot">
+      <div class="plan-bdg plan-free" id="sb-plan">Free Plan</div>
+      <div class="tog-row">
+        <span class="tog-lbl">Switch plan (demo)</span>
+        <div class="tog" id="tog"><div class="tog-k"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <select class="model-s"><option>Sonnet</option><option>Opus</option><option>Haiku</option></select>
+      <div class="tb-r">
+        <span style="font-size:11px;color:var(--text3)">Voice</span>
+        <div class="free-bdg" id="tb-plan">Free Plan</div>
+        <div id="sk-badge" style="background:var(--surface2);border:1px solid var(--border2);border-radius:12px;padding:3px 8px;font-size:10px;color:var(--text3)">0 Skills</div>
+      </div>
+    </div>
+
+    <div class="chat-area">
+      <div id="up-sc" class="up-sc">
+        <div class="up-box">
+          <div style="font-size:12px;color:var(--orange);font-weight:500;margin-bottom:8px;font-family:var(--mono)">Token limit reached</div>
+          <div class="up-box-t">Upgrade to Cowork Pro</div>
+          <div class="up-box-s">You are on the Free plan with limited tokens. Upgrade to unlock Skill detection and 10x more tokens.</div>
+          <div class="ftb-row">
+            <span class="ftb-lbl">Free tokens</span>
+            <div class="ftb-track"><div class="ftb-fill"></div></div>
+            <span class="ftb-n">120 left</span>
+          </div>
+          <div class="up-feats">
+            <div class="up-feat"><div class="feat-dot"></div><span>10,000 tokens per session vs 2,000 free</span></div>
+            <div class="up-feat"><div class="feat-dot"></div><span>Auto Skill detection and creation</span></div>
+            <div class="up-feat"><div class="feat-dot"></div><span>Skills save 40% tokens on repeated tasks</span></div>
+            <div class="up-feat"><div class="feat-dot"></div><span>Unlimited Skills saved across sessions</span></div>
+          </div>
+          <button class="btn-up-big" id="btn-up-main">Upgrade to Cowork Pro</button>
+          <button class="btn-cont" id="btn-cont-free">Continue on Free plan</button>
+          <div class="up-alt" style="margin-top:10px">
+            <div class="up-alt-t">Free plan tip — use this structured prompt:</div>
+            <div class="up-alt-b">[Context] Paste your content here. [Action] What you want Claude to do. [Goal] Format and length needed.</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="home-sc" class="home-sc" style="display:none">
+        <div class="h-logo">C</div>
+        <div style="font-size:18px;font-weight:600;color:var(--text)">How can I help you today?</div>
+        <div style="font-size:13px;color:var(--text3)">Start typing or choose a prompt below</div>
+        <div class="st-grid">
+          <div class="st-card" data-s="Summarize this research paper for me">Summarize this research paper for me</div>
+          <div class="st-card" data-s="Help me write an assignment introduction">Help me write an assignment introduction</div>
+          <div class="st-card" data-s="Explain this concept in simple terms">Explain this concept in simple terms</div>
+          <div class="st-card" data-s="Give me ideas for my final year project">Give me ideas for my final year project</div>
+        </div>
+      </div>
+
+      <div id="feed" class="chat-feed" style="display:none"></div>
+
+      <div class="skills-panel">
+        <div class="sp-t">Skills</div>
+        <div id="sp-list"><div class="sp-empty">No skills yet</div></div>
+        <div class="sp-tot" id="sp-tot" style="display:none">Total saved<br><span id="sp-tot-n">+0 tokens</span></div>
+      </div>
+    </div>
+
+    <div class="bottom-area">
+      <div id="warn" class="warn-bar" style="display:none">
+        <span id="warn-t">Tokens running low</span>
+        <span style="color:var(--orange);cursor:pointer;font-size:10px" id="warn-up">Upgrade</span>
+      </div>
+      <div class="tok-sec">
+        <span class="tok-lbl">Tokens</span>
+        <div class="tok-track"><div class="tok-fill" id="t-fill"></div></div>
+        <span class="tok-n" id="t-n">2000</span>
+        <span class="tok-sv" id="t-sv" style="display:none"></span>
+      </div>
+      <div class="inp-row">
+        <textarea class="chat-inp" id="inp" rows="1" placeholder="Ask Claude anything..."></textarea>
+        <button class="send-b" id="send">&#8593;</button>
+      </div>
+      <div id="hint" class="hint-bar" style="display:none">
+        <span>Tip: Better prompts include Context + Action + Goal for best results</span>
+        <span style="cursor:pointer;padding:0 4px" id="hint-x">x</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var S = {
+  pro: false, tokens: 120, max: 2000, saved: 0,
+  skills: [], pats: {}, pending: null, phase: 'upgrade',
+  hinted: false, waiting: false
+};
+
+var PATS = {
+  research:['summarize','summary','research','paper','findings','study','review','literature'],
+  writing:['write','intro','introduction','essay','report','draft','paragraph','assignment'],
+  coding:['code','debug','fix','function','script','error','programming'],
+  explaining:['explain','what is','define','describe','how does','meaning','concept']
+};
+
+var RESP = {
+  research:[
+    'Key findings:\n- AI tools improve student productivity by 34%\n- Structured prompting reduces token use by 40%\n- Consistent output format correlates with higher satisfaction\n- Repeated task patterns benefit most from saved instructions\n\nConclusion: Structured AI usage significantly improves academic outcomes.',
+    'Key findings:\n- Renewable energy AI models show 89% accuracy improvement\n- Deep learning outperforms traditional methods by 2.4x\n- Data quality remains the primary bottleneck for deployment\n- Model interpretability is now a global regulatory requirement\n\nConclusion: ML approaches are ready for large-scale climate applications.',
+    'Key findings:\n- Student AI adoption grew 340% between 2022 and 2024\n- 86% of students use multiple AI tools for different tasks\n- Token efficiency improved 40% when using predefined formats\n- Capability confusion is the top barrier to advanced feature adoption\n\nConclusion: Guided AI capability adoption reduces friction significantly.'
+  ],
+  writing:[
+    'Here is a strong introduction:\n\nArtificial intelligence has rapidly transformed academic work, offering students unprecedented access to research assistance and writing support. However, the effectiveness of these tools depends significantly on how students interact with them. This paper examines how structured AI usage and capability awareness can significantly improve student outcomes.',
+    'Here is a strong introduction:\n\nThe integration of AI tools into everyday academic workflows represents one of the most significant shifts in educational methodology in recent decades. Students now face a new challenge - not what AI can do, but how to use it effectively. This paper explores the gap between available AI capability and actual student utilization.',
+    'Here is a strong introduction:\n\nFinal year projects represent a critical milestone in undergraduate education, requiring students to synthesize years of learning into original research contributions. With the advent of AI-powered tools, the traditional approach to project development is undergoing fundamental change. This paper investigates how structured AI assistance can enhance quality and efficiency.'
+  ],
+  coding:[
+    'Here is the solution:\n\nThe issue is in your loop condition. Here is the corrected version:\n\ndef process_items(items):\n    results = []\n    for i in range(len(items)):\n        results.append(items[i] * 2)\n    return results\n\nThe fix ensures all items are processed correctly without skipping the last element.',
+    'Here is how to structure this component:\n\nconst Component = () => {\n  const [data, setData] = useState([])\n  const handleUpdate = (item) => {\n    setData(prev => [...prev, item])\n  }\n  return data.map(item => item.name)\n}\n\nThis uses immutable state updates which is the React best practice.'
+  ],
+  explaining:[
+    'Here is a simple explanation:\n\nThink of it like teaching a very smart assistant who needs clear instructions. The clearer your prompt, the better the response.\n\nThe concept works in three steps:\n1. Input - you provide information or a question\n2. Processing - the system analyzes patterns and context\n3. Output - you receive a structured, relevant response\n\nOutput quality depends directly on input quality.',
+    'Here is a simple explanation:\n\nImagine you have access to a library with every book ever written. The AI has processed all of them and can answer any question directly rather than just giving you links.\n\nThe three things that matter most are: clarity of your request, context you provide, and the output format you specify.'
+  ],
+  general:[
+    'That is a great question. Machine learning is a subset of AI that enables systems to learn and improve from experience without being explicitly programmed. Instead of following rigid rules, ML systems identify patterns in data.\n\nThere are three main types:\n- Supervised learning - learns from labeled examples\n- Unsupervised learning - finds patterns in unlabeled data\n- Reinforcement learning - learns through trial and reward',
+    'Here is a helpful overview:\n\nThe key principle here is the relationship between input quality and output quality - more relevant context consistently leads to better results.\n\nKey things to keep in mind:\n- Context always matters\n- Iteration is normal - first attempts rarely produce the best outcome\n- Structure helps - organized inputs outperform unstructured ones',
+    'Good question. This is something many people find confusing at first, but the underlying principle is actually quite intuitive. Complexity usually hides a simpler pattern underneath.\n\nStart by asking: what is the single most important variable here? Once you identify that, everything else becomes a variation or a consequence of it.'
+  ]
+};
+
+function detectPat(text) {
+  var t = text.toLowerCase();
+  var cats = Object.keys(PATS);
+  for (var i = 0; i < cats.length; i++) {
+    var kws = PATS[cats[i]];
+    for (var j = 0; j < kws.length; j++) {
+      if (t.indexOf(kws[j]) !== -1) return cats[i];
+    }
+  }
+  return 'general';
+}
+
+function getRsp(cat) {
+  var arr = RESP[cat] || RESP.general;
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function tokCost(text) {
+  return Math.max(70, Math.floor(text.length / 3) + Math.floor(Math.random() * 40) + 30);
+}
+
+function fmt(text) {
+  return text.replace(/\n/g, '<br>');
+}
+
+function updateTok() {
+  var pct = Math.max(0, S.tokens / S.max * 100);
+  var col = pct > 30 ? 'var(--green)' : pct > 10 ? 'var(--amber)' : 'var(--red)';
+  document.getElementById('t-fill').style.width = pct + '%';
+  document.getElementById('t-fill').style.background = col;
+  document.getElementById('t-n').style.color = col;
+  document.getElementById('t-n').textContent = S.tokens.toLocaleString();
+  if (S.saved > 0) {
+    document.getElementById('t-sv').style.display = 'inline';
+    document.getElementById('t-sv').textContent = '  +' + S.saved + ' saved';
+  }
+  if (S.saved > 0 && S.pro) {
+    document.getElementById('sp-tot').style.display = 'block';
+    document.getElementById('sp-tot-n').textContent = '+' + S.saved + ' tokens';
+  }
+  var warnEl = document.getElementById('warn');
+  if (S.pro && S.tokens < S.max * 0.15) {
+    warnEl.style.display = 'flex';
+    document.getElementById('warn-t').textContent = S.tokens + ' tokens remaining - running low';
+  } else if (!S.pro && S.tokens < 350) {
+    warnEl.style.display = 'flex';
+    document.getElementById('warn-t').textContent = S.tokens + ' tokens remaining - limit approaching';
+  } else {
+    warnEl.style.display = 'none';
+  }
+}
+
+function updateBadge() {
+  var el = document.getElementById('sk-badge');
+  var n = S.skills.length;
+  el.textContent = n + ' Skill' + (n !== 1 ? 's' : '');
+  el.style.background = n > 0 ? 'var(--green-dim)' : 'var(--surface2)';
+  el.style.borderColor = n > 0 ? 'var(--green-border)' : 'var(--border2)';
+  el.style.color = n > 0 ? 'var(--green)' : 'var(--text3)';
+}
+
+function renderSkills() {
+  var list = document.getElementById('sp-list');
+  if (!S.pro) {
+    list.innerHTML = '<div class="sp-locked">Pro only<br><span style="font-size:9px;color:#555">Upgrade to create Skills</span></div>';
+    return;
+  }
+  if (S.skills.length === 0) { list.innerHTML = '<div class="sp-empty">No skills yet</div>'; return; }
+  var h = '';
+  S.skills.forEach(function(sk) {
+    h += '<div class="sp-sk"><div class="sp-sk-n">' + sk.name + '</div><div class="sp-sk-u">Used ' + sk.uses + 'x  ~' + sk.saves + ' tok each</div></div>';
+  });
+  list.innerHTML = h;
+}
+
+function addEl(html, cls) {
+  var feed = document.getElementById('feed');
+  var d = document.createElement('div');
+  d.className = cls;
+  d.innerHTML = html;
+  feed.appendChild(d);
+  feed.scrollTop = feed.scrollHeight;
+  return d;
+}
+
+function typing() {
+  var feed = document.getElementById('feed');
+  var d = document.createElement('div');
+  d.id = 'typ';
+  d.className = 'msg-c';
+  d.innerHTML = '<div class="typing"><div class="td"></div><div class="td"></div><div class="td"></div></div>';
+  feed.appendChild(d);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function rmTyping() { var t = document.getElementById('typ'); if (t) t.remove(); }
+
+function setDis(v) {
+  document.getElementById('inp').disabled = v;
+  document.getElementById('send').disabled = v;
+  S.waiting = v;
+}
+
+function showHome() {
+  document.getElementById('up-sc').style.display = 'none';
+  document.getElementById('home-sc').style.display = 'flex';
+  document.getElementById('feed').style.display = 'none';
+  S.phase = 'home';
+}
+
+function showChat() {
+  document.getElementById('up-sc').style.display = 'none';
+  document.getElementById('home-sc').style.display = 'none';
+  var f = document.getElementById('feed');
+  f.style.display = 'flex';
+  f.style.flexDirection = 'column';
+  S.phase = 'chat';
+}
+
+function showPatCard(cat, name, saves) {
+  var fmts = {research:'Bullet points + conclusion',writing:'Structured intro + body',coding:'Code block + explanation',explaining:'3-step breakdown',general:'Structured clear response'};
+  var feed = document.getElementById('feed');
+  var d = document.createElement('div');
+  d.id = 'pat-card';
+  d.className = 'card-pat';
+  d.innerHTML =
+    '<div class="pat-bdg">New pattern detected</div>' +
+    '<div class="pat-t">' + name + ' Skill - suggested</div>' +
+    '<div class="pat-b">You have asked me to do this type of task 2 times in the same format. I can save this as a Skill so it applies automatically every time.</div>' +
+    '<div class="prev-box">' +
+      '<div class="prev-t">' + name + ' Skill - preview</div>' +
+      '<div class="prev-b">Format: ' + (fmts[cat] || 'Optimized output') + '<br>Task type: ' + cat.charAt(0).toUpperCase() + cat.slice(1) + '<br>Saves: ~' + saves + ' tokens per session<br><strong style="color:var(--orange)">Saving this Skill uses NO tokens</strong></div>' +
+    '</div>' +
+    '<div class="c-btns">' +
+      '<button class="btn-a" id="btn-add">Add to Skills</button>' +
+      '<button class="btn-s" id="btn-skip">Skip</button>' +
+    '</div>';
+  feed.appendChild(d);
+  feed.scrollTop = feed.scrollHeight;
+  S.pending = { cat: cat, name: name, saves: saves };
+  document.getElementById('btn-add').onclick = doAdd;
+  document.getElementById('btn-skip').onclick = doSkip;
+}
+
+function doAdd() {
+  var c = document.getElementById('pat-card');
+  if (c) c.remove();
+  if (!S.pending) return;
+  S.skills.push({ category: S.pending.cat, name: S.pending.name, saves: S.pending.saves, uses: 0 });
+  updateBadge(); renderSkills();
+  var feed = document.getElementById('feed');
+  var d = document.createElement('div');
+  d.className = 'card-conf';
+  d.innerHTML =
+    '<div class="conf-t">' + S.pending.name + ' Skill saved</div>' +
+    '<div class="conf-b">Your ' + S.pending.name + ' Skill is now active. Next time you ask something similar I will use it automatically and tell you which Skill I used and why. Token counter did not change - saving Skills is free.</div>' +
+    '<div class="sk-tags"><div class="sk-pill">Auto-applies next time</div><div class="sk-pill">~' + S.pending.saves + ' tokens saved</div><div class="sk-pill">Zero token cost to save</div></div>';
+  feed.appendChild(d);
+  feed.scrollTop = feed.scrollHeight;
+  S.pending = null;
+}
+
+function doSkip() {
+  var c = document.getElementById('pat-card');
+  if (c) c.remove();
+  if (S.pending) { S.pats[S.pending.cat] = 0; S.pending = null; }
+  addEl('Skill suggestion dismissed. Continuing with basic prompting. I will re-detect if this pattern comes up again.', 'card-skip');
+}
+
+function showUnsure(cat, name, saves) {
+  var feed = document.getElementById('feed');
+  var d = document.createElement('div');
+  d.id = 'uns-card';
+  d.className = 'card-uns';
+  d.innerHTML =
+    '<div class="uns-t">Not sure which approach fits best</div>' +
+    '<div class="uns-b">This looks similar to your ' + name + ' pattern. Should I use that Skill to structure this response for a more consistent format and save tokens?</div>' +
+    '<div class="c-btns">' +
+      '<button class="btn-a" id="btn-yes">Yes, use Skill</button>' +
+      '<button class="btn-s" id="btn-no">No, answer freely</button>' +
+    '</div>';
+  feed.appendChild(d);
+  feed.scrollTop = feed.scrollHeight;
+  setDis(true);
+  document.getElementById('btn-yes').onclick = function() { doYes(cat, name, saves); };
+  document.getElementById('btn-no').onclick = function() { doNo(cat); };
+}
+
+function doYes(cat, name, saves) {
+  var c = document.getElementById('uns-card');
+  if (c) c.remove();
+  var sk = null;
+  for (var i = 0; i < S.skills.length; i++) { if (S.skills[i].category === cat) { sk = S.skills[i]; break; } }
+  if (sk) { sk.uses++; S.saved += sk.saves; }
+  addEl('<div class="sk-tag"><div class="sk-dot"></div>' + name + ' Skill used - matched your pattern - ' + saves + ' tokens saved</div>' + fmt(getRsp(cat)), 'msg-c');
+  updateBadge(); renderSkills(); updateTok();
+  setDis(false);
+}
+
+function doNo(cat) {
+  var c = document.getElementById('uns-card');
+  if (c) c.remove();
+  addEl(fmt(getRsp(cat)), 'msg-c');
+  setDis(false);
+}
+
+function doPro() {
+  S.pro = true; S.tokens = 10000; S.max = 10000;
+  document.getElementById('tog').classList.add('on');
+  document.getElementById('sb-plan').className = 'plan-bdg plan-pro';
+  document.getElementById('sb-plan').textContent = 'Cowork Pro';
+  document.getElementById('tb-plan').className = 'pro-bdg';
+  document.getElementById('tb-plan').textContent = 'Cowork Pro';
+  document.getElementById('warn').style.display = 'none';
+  renderSkills(); updateBadge(); updateTok();
+  setDis(false);
+}
+
+function doFree() {
+  S.pro = false; S.tokens = 120; S.max = 2000; S.saved = 0;
+  S.skills = []; S.pats = {}; S.pending = null;
+  document.getElementById('tog').classList.remove('on');
+  document.getElementById('sb-plan').className = 'plan-bdg plan-free';
+  document.getElementById('sb-plan').textContent = 'Free Plan';
+  document.getElementById('tb-plan').className = 'free-bdg';
+  document.getElementById('tb-plan').textContent = 'Free Plan';
+  document.getElementById('t-sv').style.display = 'none';
+  document.getElementById('sp-tot').style.display = 'none';
+  document.getElementById('feed').innerHTML = '';
+  document.getElementById('up-sc').style.display = 'flex';
+  document.getElementById('home-sc').style.display = 'none';
+  document.getElementById('feed').style.display = 'none';
+  document.getElementById('warn').style.display = 'none';
+  renderSkills(); updateBadge(); updateTok();
+  S.phase = 'upgrade';
+  setDis(false);
+}
+
+function doReset() {
+  document.getElementById('feed').innerHTML = '';
+  S.pats = {}; S.pending = null; S.hinted = false;
+  document.getElementById('hint').style.display = 'none';
+  if (S.pro) { showHome(); } else { document.getElementById('up-sc').style.display = 'flex'; document.getElementById('home-sc').style.display = 'none'; document.getElementById('feed').style.display = 'none'; S.phase = 'upgrade'; }
+  setDis(false);
+}
+
+function send() {
+  if (S.waiting) return;
+  var inp = document.getElementById('inp');
+  var text = inp.value.trim();
+  if (!text) return;
+  if (S.phase === 'home') { showChat(); }
+  inp.value = ''; inp.style.height = 'auto';
+  if (!S.hinted && text.split(' ').length < 5) {
+    document.getElementById('hint').style.display = 'flex';
+    S.hinted = true;
+  }
+  addEl(text, 'msg-u');
+  S.tokens = Math.max(0, S.tokens - Math.floor(tokCost(text) * 0.3));
+  updateTok();
+  if (S.tokens <= 0 && !S.pro) {
+    addEl('You have reached your token limit for today. Upgrade to Cowork Pro to continue, or return tomorrow for fresh free tokens.', 'msg-c');
+    setDis(true); return;
+  }
+  setDis(true); typing();
+  setTimeout(function() {
+    rmTyping();
+    var cat = detectPat(text);
+    if (!S.pats[cat]) S.pats[cat] = 0;
+    S.pats[cat]++;
+    var sk = null;
+    for (var i = 0; i < S.skills.length; i++) { if (S.skills[i].category === cat) { sk = S.skills[i]; break; } }
+    var rCost = tokCost('claude response text length estimate');
+    S.tokens = Math.max(0, S.tokens - rCost);
+    updateTok();
+
+    if (S.pro) {
+      if (sk && S.pats[cat] >= 3) {
+        sk.uses++; S.saved += sk.saves;
+        addEl('<div class="sk-tag"><div class="sk-dot"></div>' + sk.name + ' Skill used - matches your ' + cat + ' pattern - ' + sk.saves + ' tokens saved</div>' + fmt(getRsp(cat)), 'msg-c');
+        updateBadge(); renderSkills(); updateTok();
+        setDis(false);
+      } else if (sk && S.pats[cat] === 2) {
+        addEl(fmt(getRsp(cat)), 'msg-c');
+        showUnsure(cat, sk.name, sk.saves);
+      } else if (!sk && S.pats[cat] >= 2) {
+        addEl(fmt(getRsp(cat)), 'msg-c');
+        var sv = cat === 'research' ? 40 : cat === 'writing' ? 35 : 30;
+        var nm = cat === 'research' ? 'Research Summary' : cat === 'writing' ? 'Writing' : cat === 'coding' ? 'Coding Assistant' : cat === 'explaining' ? 'Concept Explainer' : 'General Assistant';
+        showPatCard(cat, nm, sv);
+        setDis(false);
+      } else {
+        addEl(fmt(getRsp(cat)), 'msg-c');
+        if (S.pats[cat] === 1 && cat !== 'general') addEl('Pattern stored quietly - I will detect if this task type repeats.', 'msg-note');
+        setDis(false);
+      }
+    } else {
+      if (S.tokens < 400) {
+        addEl(fmt(getRsp(cat)), 'msg-c');
+        var feed = document.getElementById('feed');
+        var d = document.createElement('div');
+        d.className = 'card-up';
+        d.innerHTML =
+          '<div class="up-t">Token limit almost reached</div>' +
+          '<div class="up-b">You have ' + S.tokens + ' tokens left. I noticed you are asking ' + cat + ' questions. On Cowork Pro I could save this as a Skill and use 40% fewer tokens each time.<br><br><strong>Alternative for now:</strong><br>[Context] Paste your content. [Action] What you want. [Goal] Format needed.</div>' +
+          '<button class="btn-up" id="btn-up-chat">Upgrade to Cowork Pro</button>' +
+          '<div class="up-alt"><div class="up-alt-t">Continue on free plan</div><div class="up-alt-b">Use the structured prompt above. Skills are not available on the free plan.</div></div>';
+        feed.appendChild(d);
+        feed.scrollTop = feed.scrollHeight;
+        document.getElementById('btn-up-chat').onclick = function() { doPro(); showChat(); addEl('You have upgraded to Cowork Pro. You now have 10,000 tokens and Skill detection is active. Keep chatting and I will start detecting your patterns.', 'msg-c'); };
+      } else {
+        addEl(fmt(getRsp(cat)), 'msg-c');
+      }
+      setDis(false);
+    }
+  }, 900 + Math.floor(Math.random() * 500));
+}
+
+document.getElementById('btn-up-main').onclick = function() { doPro(); showHome(); };
+document.getElementById('btn-cont-free').onclick = function() { showHome(); };
+document.getElementById('tog').onclick = function() { if (S.pro) { doFree(); } else { doPro(); showHome(); } };
+document.getElementById('btn-new').onclick = doReset;
+document.getElementById('send').onclick = send;
+document.getElementById('warn-up').onclick = function() { doPro(); if (S.phase !== 'chat') showHome(); };
+document.getElementById('hint-x').onclick = function() { document.getElementById('hint').style.display = 'none'; };
+document.getElementById('inp').onkeydown = function(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+document.getElementById('inp').oninput = function() { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 120) + 'px'; };
+document.querySelectorAll('.st-card').forEach(function(c) {
+  c.onclick = function() { document.getElementById('inp').value = c.getAttribute('data-s'); send(); };
+});
+
+doFree();
+</script>
+</body>
+</html>
